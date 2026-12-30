@@ -1,0 +1,69 @@
+-- ============================================================
+-- Migration of your EXISTING library (400 items) into the cloud.
+-- ============================================================
+--
+-- THIS FILE IS A RUNBOOK + MAPPING SOURCE OF TRUTH, NOT a data dump.
+-- The actual 400 reference rows live in the frontend seed
+-- (public/js/data-seed.js), not in SQL, so they can't be inlined
+-- here. The import path is:
+--
+--   1. Create your account (Email auth). The signup trigger
+--      (seed_user_data in 0001_init.sql) creates your category
+--      tree + default tools automatically.
+--   2. Copy your media files into the Supabase Storage buckets
+--      `media` and `thumbs` (originals + posters). See MIGRATION.md.
+--   3. Run the one-time import: the `migrate-legacy` edge function
+--      (supabase/functions/migrate-legacy/index.ts), which inserts
+--      one row per item with a STABLE id ('legacy-' + md5(path)) so
+--      re-running never duplicates. It reads the categories + items
+--      arrays from the app's seed and maps old slugs -> new slugs
+--      using the table below.
+--
+-- If you prefer a fully manual SQL path, the mapping is right here:
+-- replace '<YOUR_USER_UUID>' with your auth user id and uncomment the
+-- sample insert. Note auth.uid() is NULL in the dashboard editor, so
+-- the manual insert must carry an explicit user_id.
+
+-- ------------------------------------------------------------
+-- Old slug  ->  (main_category, subcategory)
+-- (these match the legacy D.cats slugs -> the 8 new mains + subs)
+-- ------------------------------------------------------------
+-- mountains  -> (nature,       mountains)
+-- desert     -> (nature,       desert)
+-- hills      -> (nature,       hills)
+-- forest     -> (nature,       forest)
+-- arch       -> (architecture, arch)
+-- web        -> (web,          webdesign)
+-- heroes     -> (web,          heroes)
+-- travel     -> (web,          travel)
+-- brand      -> (web,          brand)
+-- footers    -> (web,          footers)
+-- glass      -> (ui,           glass)
+-- ui         -> (ui,           uiinteractions)
+-- logos      -> (branding,     logos)
+-- posters    -> (branding,     posters)
+-- mascots    -> (branding,     mascots)
+-- people     -> (people,       skiers)
+-- eyewear    -> (people,       eyewear)
+-- motion     -> (motion,       motionshowcase)
+-- reels      -> (social,       reels)
+--
+-- The migrate-legacy function encodes this same mapping (it takes
+-- items already carrying category/subcategory slugs, which the seed
+-- produces from these rules).
+
+-- ------------------------------------------------------------
+-- Manual fallback: one row (edit + uncomment, run per item type).
+-- The original slug is preserved as a tag so old references stay
+-- searchable.
+-- ------------------------------------------------------------
+-- insert into references (id, user_id, title, type, media_path,
+--                          category_id, subcategory_id, tags)
+-- values
+--   ('legacy-' || md5('media/snow-peak.jpg'), '<YOUR_USER_UUID>',
+--    'Snow peak at dusk', 'image', 'media/snow-peak.jpg',
+--    'nature', 'mountains', array['mountains'])
+-- on conflict (id) do nothing;
+
+-- Default inspiration tools are seeded per-user by the signup
+-- trigger (seed_user_data). No inline seed is run here.
